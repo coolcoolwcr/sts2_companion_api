@@ -37,6 +37,13 @@ class CompanionBridgeHandler(BaseHTTPRequestHandler):
 
         if route == "/health":
             self._send_json(200, {"ok": True, **state.get_status_snapshot()})
+        elif route == "/api/peek_nudge":
+            try:
+                ttl = max(0.5, min(30.0, float(qs.get("ttl", ["5.0"])[0])))
+            except ValueError:
+                ttl = 5.0
+            urgent = state.EVENT_QUEUE.pop_urgent(nudge_ttl=ttl)
+            self._send_json(200, {"ok": True, "has_urgent": bool(urgent), "events": urgent})
         elif route == "/api/logs":
             try:
                 limit = max(1, min(200, int(qs.get("limit", ["50"])[0])))
@@ -68,12 +75,22 @@ class CompanionBridgeHandler(BaseHTTPRequestHandler):
                 return
             state.push_message(speaker, text, speak=speak)
             self._send_json(200, {"ok": True})
+        elif route == "/nudge":
+            msg = str(body.get("message") or "").strip()
+            state.push_nudge(msg)
+            self._send_json(200, {"ok": True, "queued": "play_turn"})
         elif route == "/autopilot/toggle":
             enabled = body.get("enabled")
             if enabled is None:
                 enabled = not state.is_autopilot_enabled()
             state.set_autopilot(bool(enabled))
             self._send_json(200, {"ok": True, "autopilot_enabled": state.is_autopilot_enabled()})
+        elif route == "/map_follow/toggle":
+            enabled = body.get("enabled")
+            if enabled is None:
+                enabled = not state.is_map_follow_enabled()
+            state.set_map_follow(bool(enabled))
+            self._send_json(200, {"ok": True, "map_auto_follow_enabled": state.is_map_follow_enabled()})
         else:
             self._send_json(404, {"ok": False, "error": "Not found"})
 

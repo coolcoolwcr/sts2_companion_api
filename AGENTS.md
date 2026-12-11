@@ -62,12 +62,17 @@ If the user asks **you** (the coding Agent) to play Slay the Spire 2 with them d
 
   # 4. Log a memorable highlight or run recap to logs/diary_run_*.md
   python sts2_cli.py note highlight "One-turn boss kill!" --speaker ATLAS --title "Act 3 Boss"
+
+  # 5. Note: `sts2_cli.py state` and `act` automatically piggyback `/api/peek_nudge`
+  #    and print `=== ⚡ URGENT USER NUDGE / CHAT ===` whenever the player clicks ⚡ 催一下 or chats mid-turn!
   ```
 
 ## 3. Architecture Map (For Agents Extending the Repo)
-- `core/sts2_client.py`: STS2MCP (`:15526`) HTTP client with SP↔MP auto-fallback and action alias normalization.
+- `core/sts2_client.py`: STS2MCP (`:15526`) HTTP client with SP↔MP auto-fallback, action normalization (including `discard_potion` & v0.111.1+ ally targeting), and local cerebellum map auto-follow (`try_local_auto_follow_map`).
 - `core/llm_provider.py`: OpenAI-compatible + native Google GenAI structured JSON decision engine.
-- `core/autopilot.py`: Background polling & execution loop + HUD chat handler.
-- `core/hud.py`: Tkinter topmost overlay (`F9` Windows clickthrough, Autopilot toggle, API Log & Token monitor, Settings modal).
+- `core/autopilot.py`: Background polling & execution loop + independent 0.35s `map_follow_loop` + HUD chat/nudge handler.
+- `core/state.py`: Thread-safe `PriorityEventQueue` (front-insertion dedup, 5s / post-`end_turn` 1.5s TTL pruning, `pop_urgent`) and API telemetry ring buffer.
+- `core/hud.py`: Tkinter topmost overlay (`F9` Windows clickthrough, Autopilot toggle, `⚡ 催一下` nudge, `地图秒跟` toggle, API Log & Token monitor, Settings modal).
 - `core/tts/`: Pluggable TTS architecture (`base.py` -> `edge_provider.py` default, `openai_provider.py`, `http_provider.py`).
-- `core/bridge.py`: Local HTTP bridge (`:15527`) exposing `/health`, `/notify`, `/state`, `/api/logs`, `/autopilot/toggle`.
+- `core/bridge.py`: Local HTTP bridge (`:15527`) exposing `/health`, `/notify`, `/nudge`, `/api/peek_nudge`, `/state`, `/api/logs`, `/autopilot/toggle`, `/map_follow/toggle`.
+- `docs/STS2_MCP_v01111_PATCH.md`: Upstream `Gennadiyev/STS2MCP` v0.111.1+ multiplayer patch notes & diff (prebuilt `STS2_MCP.dll` available in GitHub Releases).

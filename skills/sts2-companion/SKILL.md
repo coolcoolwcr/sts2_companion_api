@@ -18,3 +18,5 @@ Use this skill when the user wants you to play Slay the Spire 2 (singleplayer or
 - Speak like a real friend on voice comms (10-26 chars): call focus targets, warn about lethal AoE, hype combos. Never recite dry card logs.
 - Play cards from highest `card_index` to lowest when order does not matter, or account for 0-based index shifts.
 - Stop your action batch right after draw/selection cards or discovery potions so you can inspect the new hand before ending the turn.
+- If `sts2_cli.py state` or `act` outputs `=== ⚡ URGENT USER NUDGE / CHAT ===`, immediately speed up your turn or reply to the player's HUD message.
+- On STS2 v0.111.1+ with the patched `STS2_MCP.dll`, you can target allies using `"target": "ally"` / `"self"` / `<net_id>` and safely use `{"action": "discard_potion", "slot": <int>}` in co-op.

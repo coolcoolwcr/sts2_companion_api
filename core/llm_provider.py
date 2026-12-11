@@ -55,8 +55,9 @@ You MUST return a single valid JSON object (no markdown fences) with this exact 
 
 ## Supported Actions
 - Combat:
-  - {{"action": "play_card", "card_index": <int>, "target": "<enemy_id>"}} (omit target for Self/AllEnemies/RandomEnemy)
-  - {{"action": "use_potion", "slot": <int>, "target": "<enemy_id>"}}
+  - {{"action": "play_card", "card_index": <int>, "target": "<enemy_id|self|ally|teammate|net_id>"}} (omit target for Self/AllEnemies/RandomEnemy; supports AnyAlly/AnyPlayer buff cards on STS2 v0.111.1+)
+  - {{"action": "use_potion", "slot": <int>, "target": "<enemy_id|self|ally|teammate|net_id>"}}
+  - {{"action": "discard_potion", "slot": <int>}} (safe in multiplayer with the v0.111.1+ STS2_MCP co-op patch)
   - {{"action": "end_turn"}}
 - Map / Rewards / Rest / Event / Shop:
   - {{"action": "choose_map_node", "index": <int>}}

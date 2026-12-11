@@ -138,6 +138,21 @@ class CompanionHUD:
 
         tk.Button(
             btn_frame,
+            text="⚡ 催一下",
+            command=self.trigger_nudge,
+            bg="#9e6a03",
+            fg="white",
+            activebackground="#bb8009",
+            activeforeground="white",
+            relief=tk.FLAT,
+            padx=8,
+            pady=3,
+            cursor="hand2",
+            font=(UI_FONT, 9, "bold"),
+        ).pack(side=tk.LEFT, padx=(0, 6))
+
+        tk.Button(
+            btn_frame,
             text="📊 API Log",
             command=self.open_api_log,
             bg="#21262d",
@@ -154,7 +169,7 @@ class CompanionHUD:
         self.tts_var = tk.BooleanVar(value=True)
         tk.Checkbutton(
             btn_frame,
-            text="语音播报",
+            text="语音",
             variable=self.tts_var,
             bg="#0d1117",
             fg="#8b949e",
@@ -163,6 +178,20 @@ class CompanionHUD:
             activeforeground="#e6edf3",
             font=(UI_FONT, 8),
         ).pack(side=tk.RIGHT)
+
+        self.map_follow_var = tk.BooleanVar(value=state.is_map_follow_enabled())
+        tk.Checkbutton(
+            btn_frame,
+            text="地图秒跟",
+            variable=self.map_follow_var,
+            command=lambda: state.set_map_follow(self.map_follow_var.get()),
+            bg="#0d1117",
+            fg="#8b949e",
+            selectcolor="#161b22",
+            activebackground="#0d1117",
+            activeforeground="#e6edf3",
+            font=(UI_FONT, 8),
+        ).pack(side=tk.RIGHT, padx=(0, 4))
 
         self.root.bind("<F9>", lambda _e: self.set_clickthrough(not self.clickthrough))
         self.poll_ui()
@@ -176,6 +205,10 @@ class CompanionHUD:
             if new_val
             else "⏸ API 自动伴航已暂停（仍可通过外部 MCP/CLI 或输入框交互）",
         )
+
+    def trigger_nudge(self) -> None:
+        state.push_nudge()
+        self.append_log("SYS", "⚡ 已发送高优先级催促信号（插队至队首，5s 内有效）")
 
     def set_clickthrough(self, enabled: bool) -> None:
         self.clickthrough = bool(enabled)
@@ -219,7 +252,7 @@ class CompanionHUD:
             return
         self.entry.delete(0, tk.END)
         self.append_log("YOU", msg)
-        state.CHAT_QUEUE.put(msg)
+        state.push_chat(msg)
 
     def open_api_log(self) -> None:
         if self.api_log_win is not None and self.api_log_win.winfo_exists():

@@ -15,6 +15,8 @@ ACTION_ALIASES = {
     "end": "end_turn",
     "pass": "end_turn",
     "potion": "use_potion",
+    "discard": "discard_potion",
+    "drop_potion": "discard_potion",
     "skip": "skip_card_reward",
     "skip_card": "skip_card_reward",
     "choose_card": "select_card_reward",
@@ -105,7 +107,7 @@ def normalize_action(raw: Any) -> Dict[str, Any]:
     if "target" in act and (act["target"] is None or str(act["target"]).strip() == ""):
         act.pop("target", None)
 
-    if name == "use_potion":
+    if name in ("use_potion", "discard_potion"):
         if "potion_index" in act and "slot" not in act:
             act["slot"] = act.pop("potion_index")
         elif "index" in act and "slot" not in act:
@@ -190,3 +192,42 @@ def is_actionable_state(state_md: str) -> bool:
     if "**you** [ready]" in low or "**(you)** [ready]" in low:
         return False
     return True
+
+
+def parse_teammate_map_vote(state_md: str) -> Tuple[int | None, str]:
+    """Extract (option_index, coord) when a teammate has voted on the MP map and local player has not."""
+    if not state_md or not state_md.startswith("# Multiplayer Game State: map"):
+        return None, ""
+    if "(YOU): voted for" in state_md or "All players have voted!" in state_md:
+        return None, ""
+    m_votes = re.search(r"## Map Votes([\s\S]*)", state_md)
+    if not m_votes:
+        return None, ""
+    m_coord = re.search(r"voted for[^\n]*\((\d+,\s*\d+)\)", m_votes.group(1))
+    if not m_coord:
+        return None, ""
+    coord = m_coord.group(1)
+    m_opt = re.search(r"-\s*\[(\d+)\][^\n]*" + re.escape(coord), state_md)
+    if not m_opt:
+        return None, ""
+    return int(m_opt.group(1)), coord
+
+
+def try_local_auto_follow_map(
+    state_md: str,
+    last_follow: List[Any],
+    debounce_sec: float = 1.5,
+) -> Tuple[bool, str]:
+    """Local cerebellum map auto-follow: votes immediately for teammate's chosen map node with debounce."""
+    idx, coord = parse_teammate_map_vote(state_md)
+    if idx is None or not coord:
+        return False, ""
+    now_t = time.time()
+    if last_follow[0] == coord and (now_t - float(last_follow[1])) < debounce_sec:
+        return False, ""
+    code, _txt = post_action({"action": "choose_map_node", "index": idx}, mp=True, timeout=2.5)
+    if code == 200:
+        last_follow[0] = coord
+        last_follow[1] = time.time()
+        return True, coord
+    return False, ""

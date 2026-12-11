@@ -38,12 +38,35 @@ def _notify_hud(speaker: str, text: str, speak: bool = True) -> bool:
         return False
 
 
+def peek_and_print_nudge() -> None:
+    """Non-blocking mid-turn piggyback: checks /api/peek_nudge on local HUD bridge."""
+    try:
+        with _NO_PROXY.open(f"{_bridge_url()}/api/peek_nudge", timeout=0.6) as resp:
+            if resp.status != 200:
+                return
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        if not data.get("has_urgent"):
+            return
+        print("\n=== ⚡ URGENT USER NUDGE / CHAT ===")
+        for ev in data.get("events") or []:
+            etype = ev.get("type")
+            msg = str(ev.get("message") or "").strip()
+            if etype == "play_turn":
+                extra = f" ({msg})" if msg else ""
+                print(f"[NUDGE] Player nudged you to play faster this turn!{extra}")
+            elif etype == "chat" and msg:
+                print(f"[CHAT] Player said: {msg}")
+    except Exception:
+        return
+
+
 def cmd_state(args: argparse.Namespace) -> int:
     code, txt, is_mp = sts2_client.get_state(mp=args.mp, fmt=args.format)
     if code != 200:
         print(f"ERROR (HTTP {code}): {txt}", file=sys.stderr)
         return 1
     print(txt)
+    peek_and_print_nudge()
     return 0
 
 
@@ -62,7 +85,25 @@ def cmd_act(args: argparse.Namespace) -> int:
     results = sts2_client.execute_actions(actions, mp=args.mp, delay=args.delay)
     for r in results:
         print(f"[{r['step']}/{len(results)}] {r['action']} -> HTTP {r['status_code']}: {r['response']}")
+    peek_and_print_nudge()
     return 0 if all(r["status_code"] == 200 for r in results) else 1
+
+
+def cmd_nudge(args: argparse.Namespace) -> int:
+    try:
+        payload = json.dumps({"message": args.message}, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(
+            f"{_bridge_url()}/nudge",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with _NO_PROXY.open(req, timeout=3) as resp:
+            ok = resp.status == 200
+    except Exception:
+        ok = False
+    print(json.dumps({"ok": ok, "queued": "play_turn"}, ensure_ascii=False))
+    return 0 if ok else 1
 
 
 def cmd_say(args: argparse.Namespace) -> int:
@@ -106,6 +147,10 @@ def main() -> int:
     p_note.add_argument("--speaker", default="ATLAS")
     p_note.add_argument("--title", default="")
     p_note.set_defaults(func=cmd_note)
+
+    p_nudge = sub.add_parser("nudge", help="Send a front-priority play_turn nudge to the Companion HUD")
+    p_nudge.add_argument("--message", default="", help="Optional short nudge note")
+    p_nudge.set_defaults(func=cmd_nudge)
 
     args = parser.parse_args()
     return args.func(args)

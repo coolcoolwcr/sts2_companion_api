@@ -29,6 +29,7 @@ def main() -> None:
 
     threading.Thread(target=bridge.start_server, kwargs={"port": args.port}, daemon=True).start()
     threading.Thread(target=tts.tts_worker_loop, daemon=True).start()
+    threading.Thread(target=autopilot.map_follow_loop, daemon=True).start()
     threading.Thread(target=autopilot.autopilot_loop, daemon=True).start()
 
     root = tk.Tk()
